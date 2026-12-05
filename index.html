@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shayari Motion Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Yatra+One&family=Noto+Sans+Devanagari:wght@400;700&family=Tiro+Devanagari+Hindi&family=Cormorant+Garamond:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0d0d10;--panel:#16161c;--line:#262631;--gold:#e8b84a;--text:#eee;--muted:#888}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px system-ui,sans-serif;display:grid;grid-template-columns:300px 1fr;height:100vh}
+aside{background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:14px}
+main{display:flex;flex-direction:column;min-width:0}
+h3{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);margin:18px 0 8px}
+button{background:#23232c;color:var(--text);border:1px solid var(--line);padding:7px 10px;border-radius:8px;cursor:pointer;font:inherit}
+button:hover{border-color:var(--gold)}
+button.primary{background:var(--gold);color:#111;border-color:var(--gold);font-weight:600}
+input,select,textarea{width:100%;background:#0f0f14;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit}
+input[type=range]{padding:0}
+input[type=color]{height:32px;padding:2px}
+label{display:block;font-size:12px;color:var(--muted);margin:9px 0 3px}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+.scene{display:flex;gap:6px;align-items:center;padding:6px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;cursor:pointer}
+.scene.sel{border-color:var(--gold)}
+.scene img{width:54px;height:40px;object-fit:cover;border-radius:4px;background:#000;flex-shrink:0}
+.scene .meta{flex:1;min-width:0;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scene .meta b{color:var(--text);display:block;overflow:hidden;text-overflow:ellipsis}
+.mini{padding:2px 6px;font-size:11px}
+#stage{flex:1;display:flex;align-items:center;justify-content:center;padding:16px;min-height:0}
+canvas#c{max-width:100%;max-height:calc(100vh - 150px);width:auto;height:auto;background:#000;border-radius:10px;box-shadow:0 10px 40px #000a}
+.bar{display:flex;gap:10px;align-items:center;padding:10px 16px;border-top:1px solid var(--line);background:var(--panel)}
+.bar input[type=range]{flex:1}
+#time{font-variant-numeric:tabular-nums;color:var(--muted);min-width:120px}
+.hint{color:var(--muted);font-size:12px;margin:4px 0}
+#status{padding:4px 16px 10px;color:var(--gold);font-size:12px;min-height:22px}
+@media(max-width:800px){body{grid-template-columns:1fr;grid-template-rows:auto 1fr;height:auto}aside{max-height:45vh}main{min-height:90vh}}
+</style>
+</head>
+<body>
+
+<aside>
+  <h3>1. Images</h3>
+  <input type="file" id="imgs" accept="image/*" multiple>
+  <p class="hint">Har image ek scene banegi. Order neeche list mein badal sakte ho.</p>
+
+  <h3>2. Scenes</h3>
+  <div id="list"></div>
+
+  <div id="ed" style="display:none">
+    <h3>3. Scene editor</h3>
+    <label>Text (har line alag row mein)</label>
+    <textarea data-k="text" rows="3" placeholder="Tere naina!&#10;palkon mein samaa le!"></textarea>
+    <label>Font</label>
+    <select data-k="font">
+      <option>Noto Sans Devanagari</option>
+      <option>Yatra One</option>
+      <option>Tiro Devanagari Hindi</option>
+      <option>Cormorant Garamond</option>
+    </select>
+    <label>Text color</label>
+    <input type="color" data-k="color">
+    <label>Text reveal</label>
+    <select data-k="reveal">
+      <option value="fade">Fade in</option>
+      <option value="word">Word by word</option>
+      <option value="type">Typewriter</option>
+    </select>
+    <label>Text position</label>
+    <select data-k="pos">
+      <option value="top">Top</option>
+      <option value="center">Center</option>
+      <option value="bottom">Bottom</option>
+    </select>
+    <label>Ken Burns zoom</label>
+    <input type="range" data-k="zoom" min="0" max="0.3" step="0.01">
+    <label>Duration (sec)</label>
+    <input type="range" data-k="dur" min="1" max="10" step="0.5">
+    <label>Transition to next (sec, 0 = cut)</label>
+    <input type="range" data-k="trans" min="0" max="2" step="0.1">
+    <label>Particles</label>
+    <select data-k="particles">
+      <option value="none">None</option>
+      <option value="petals">Petals</option>
+      <option value="sparkles">Sparkles</option>
+      <option value="glow">Warm glow</option>
+    </select>
+    <label>Color grade (cool ← → warm)</label>
+    <input type="range" data-k="grade" min="-1" max="1" step="0.05">
+    <label>Vignette</label>
+    <input type="range" data-k="vignette" min="0" max="1" step="0.05">
+    <button data-act="del" style="margin-top:12px;width:100%">Is scene ko delete karo</button>
+  </div>
+
+  <h3>Template (sab scenes par apply)</h3>
+  <div class="row">
+    <button data-tpl="romantic">Romantic Gold</button>
+    <button data-tpl="night">Night Moon</button>
+    <button data-tpl="vintage">Vintage Letter</button>
+  </div>
+
+  <h3>Format</h3>
+  <select id="fmt">
+    <option value="v">Vertical 9:16 (Reels/Shorts)</option>
+    <option value="h">Horizontal 16:9</option>
+  </select>
+
+  <h3>Music (optional)</h3>
+  <input type="file" id="music" accept="audio/*">
+
+  <h3>Project</h3>
+  <div class="row">
+    <button id="save">Save</button>
+    <button id="clear">Clear all</button>
+  </div>
+  <p class="hint">Project browser mein save hota hai (localStorage ~5MB limit). Bade projects ke liye pehle images chhoti rakho.</p>
+</aside>
+
+<main>
+  <div id="stage"><canvas id="c"></canvas></div>
+  <div class="bar">
+    <button id="play" class="primary">▶ Play</button>
+    <input type="range" id="scrub" min="0" max="1000" value="0">
+    <span id="time">0.0 / 0.0 s</span>
+    <button id="export" class="primary">⬇ Export WebM</button>
+  </div>
+  <div id="status">Shuru karne ke liye images upload karo.</div>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const canvas = $('#c'), ctx = canvas.getContext('2d'), scrub = $('#scrub');
+const NUMS = ['zoom', 'dur', 'trans', 'grade', 'vignette'];
+const FONTS = ['Noto Sans Devanagari', 'Yatra One', 'Tiro Devanagari Hindi', 'Cormorant Garamond'];
+const DEFAULT = { text: '', font: 'Noto Sans Devanagari', color: '#ffffff', reveal: 'fade', pos: 'bottom',
+                  zoom: 0.12, dur: 4, trans: 0.8, particles: 'none', grade: 0.2, vignette: 0.4 };
+const TEMPLATES = {
+  romantic: { name: 'Romantic Gold', font: 'Yatra One', color: '#f6d77a', reveal: 'word', particles: 'petals', grade: 0.35, vignette: 0.5 },
+  night:    { name: 'Night Moon', font: 'Cormorant Garamond', color: '#ffffff', reveal: 'fade', particles: 'sparkles', grade: -0.3, vignette: 0.6 },
+  vintage:  { name: 'Vintage Letter', font: 'Tiro Devanagari Hindi', color: '#ffe9b0', reveal: 'type', particles: 'glow', grade: 0.6, vignette: 0.7 }
+};
+
+let scenes = [], sel = -1, t = 0, playing = false, last = 0, rec = null;
+let W = 720, H = 1280, audioEl = null, audioCtx = null, audioDest = null, saveTimer = null;
+
+// ---------- helpers ----------
+function status(m) { $('#status').textContent = m; }
+function esc(s) { return s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function setFmt(v) { if (v === 'h') { W = 1280; H = 720; } else { W = 720; H = 1280; } canvas.width = W; canvas.height = H; }
+
+function prepImage(file) {
+  // Downscale to max 1600px JPEG so localStorage and export stay fast
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => {
+      const k = Math.min(1, 1600 / Math.max(im.width, im.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      const src = c.toDataURL('image/jpeg', 0.88);
+      const out = new Image(); out.src = src;
+      URL.revokeObjectURL(url); res({ src, img: out });
+    };
+    im.onerror = rej; im.src = url;
+  });
+}
+
+// ---------- timeline ----------
+// Transition overlap: next scene starts before this one ends by trOut(i) seconds
+const trOut = i => (i < scenes.length - 1) ? Math.min(scenes[i].trans, scenes[i].dur / 2, scenes[i + 1].dur / 2) : 0;
+function layout() {
+  const starts = []; let s = 0;
+  scenes.forEach((sc, i) => { starts.push(s); s += sc.dur - trOut(i); });
+  const total = scenes.length ? starts[starts.length - 1] + scenes[scenes.length - 1].dur : 0;
+  return { starts, total };
+}
+const total = () => layout().total;
+
+// ---------- rendering ----------
+function frame(time) {
+  const { starts } = layout(), n = scenes.length;
+  ctx.globalAlpha = 1; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  if (!n) {
+    ctx.fillStyle = '#777'; ctx.font = `${Math.round(W * .05)}px system-ui`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('Images upload karo ←', W / 2, H / 2); return;
+  }
+  for (let i = 0; i < n; i++) {
+    const s = scenes[i], lt = time - starts[i];
+    if (time < starts[i] || lt >= s.dur) continue;
+    let a = 1;
+    const tin = i > 0 ? trOut(i - 1) : 0;
+    if (tin > 0 && lt < tin) a = lt / tin;                     // fade in from previous
+    const tout = trOut(i);
+    if (tout > 0 && lt > s.dur - tout) a = Math.min(a, (s.dur - lt) / tout); // fade out to next
+    drawScene(s, lt, a);
+  }
+}
+
+function drawScene(s, lt, a) {
+  ctx.save(); ctx.globalAlpha = a;
+  const p = lt / s.dur;
+  if (s.img && s.img.complete && s.img.naturalWidth) {          // Ken Burns zoom-in
+    const iw = s.img.naturalWidth, ih = s.img.naturalHeight;
+    const base = Math.max(W / iw, H / ih), z = 1 + s.zoom * p;
+    const w = iw * base * z, h = ih * base * z;
+    ctx.drawImage(s.img, (W - w) / 2, (H - h) / 2, w, h);
+  }
+  if (s.grade > 0) { ctx.fillStyle = `rgba(255,150,60,${s.grade * .25})`; ctx.fillRect(0, 0, W, H); }
+  else if (s.grade < 0) { ctx.fillStyle = `rgba(40,80,200,${-s.grade * .3})`; ctx.fillRect(0, 0, W, H); }
+  if (s.vignette > 0) {
+    const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .35, W / 2, H / 2, Math.max(W, H) * .75);
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(0,0,0,${s.vignette * .85})`);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  }
+  particles(s, lt);
+  drawText(s, lt, a);
+  ctx.restore();
+}
+
+function rng(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
+
+function particles(s, lt) {
+  if (s.particles === 'none') return;
+  if (!s._pt || s._pt.type !== s.particles) {
+    const r = rng(Math.floor(Math.random() * 1e6) + 7);
+    s._pt = { type: s.particles, list: Array.from({ length: 40 }, () => ({ x: r(), y: r(), sp: .5 + r(), ph: r() * 6.28, sz: .6 + r() })) };
+  }
+  ctx.save();
+  for (const q of s._pt.list) {
+    if (s.particles === 'petals') {
+      const y = (q.y + lt * .08 * q.sp) % 1, x = q.x + Math.sin(lt * 1.2 * q.sp + q.ph) * .04, r = W * .012 * q.sz;
+      ctx.fillStyle = 'rgba(255,170,190,.85)';
+      ctx.beginPath(); ctx.ellipse(x * W, y * H, r, r * .6, q.ph + lt, 0, 6.28); ctx.fill();
+    } else if (s.particles === 'sparkles') {
+      const al = .3 + .7 * Math.abs(Math.sin(lt * 2 * q.sp + q.ph)), r = W * .004 * q.sz;
+      ctx.fillStyle = `rgba(255,250,220,${al})`;
+      ctx.beginPath(); ctx.arc(q.x * W, q.y * H, r, 0, 6.28); ctx.fill();
+    } else if (s.particles === 'glow') {
+      const y = ((q.y - lt * .02 * q.sp) % 1 + 1) % 1, al = .4 * Math.abs(Math.sin(lt * q.sp + q.ph)), r = W * .06 * q.sz;
+      const g = ctx.createRadialGradient(q.x * W, y * H, 0, q.x * W, y * H, r);
+      g.addColorStop(0, `rgba(255,200,120,${al})`); g.addColorStop(1, 'rgba(255,200,120,0)');
+      ctx.fillStyle = g; ctx.fillRect(q.x * W - r, y * H - r, r * 2, r * 2);
+    }
+  }
+  ctx.restore();
+}
+
+function drawText(s, lt, a) {
+  const lines = s.text.split('\n').map(x => x.trim()).filter(Boolean);
+  if (!lines.length) return;
+  const size = Math.round(W * (W > H ? .055 : .072)), lh = size * 1.4, blockH = lines.length * lh;
+  const top = s.pos === 'top' ? H * .12 : s.pos === 'center' ? (H - blockH) / 2 : H * .88 - blockH;
+  const out = Math.max(0, Math.min(1, (s.dur - lt) / .5)); // fade out at scene end
+  ctx.font = `700 ${size}px "${s.font}", sans-serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  ctx.shadowColor = 'rgba(0,0,0,.75)'; ctx.shadowBlur = size * .3; ctx.shadowOffsetY = size * .05;
+  ctx.fillStyle = s.color;
+  lines.forEach((ln, i) => {
+    const span = s.reveal === 'fade' ? .9 : Math.max(.8, s.dur * .35);
+    const k = Math.max(0, Math.min(1, (lt - i * .7) / span));
+    if (k <= 0) return;
+    let show = ln, alpha = a * out;
+    if (s.reveal === 'fade') alpha *= k;
+    else if (s.reveal === 'word') { const w = ln.split(/\s+/); show = w.slice(0, Math.ceil(k * w.length)).join(' '); }
+    else if (s.reveal === 'type') show = ln.slice(0, Math.ceil(k * ln.length));
+    ctx.globalAlpha = alpha;
+    ctx.fillText(show, W / 2, top + i * lh);
+  });
+}
+
+// ---------- playback loop ----------
+function loop(now) {
+  const T = total();
+  if (playing) {
+    t += (now - last) / 1000;
+    if (t >= T) {
+      t = T; playing = false;
+      if (rec && rec.state !== 'inactive') rec.stop();
+      if (audioEl) audioEl.pause();
+      $('#play').textContent = '▶ Play';
+    }
+  }
+  last = now;
+  frame(t);
+  scrub.value = T ? Math.round(t / T * 1000) : 0;
+  $('#time').textContent = `${t.toFixed(1)} / ${T.toFixed(1)} s`;
+  requestAnimationFrame(loop);
+}
+
+$('#play').onclick = () => {
+  if (!scenes.length) return;
+  if (playing) {
+    playing = false; if (audioEl) audioEl.pause();
+    if (rec && rec.state !== 'inactive') rec.stop();
+    $('#play').textContent = '▶ Play'; return;
+  }
+  if (t >= total()) t = 0;
+  playing = true; last = performance.now();
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  if (audioEl) { audioEl.currentTime = t; audioEl.play(); }
+  $('#play').textContent = '❚❚ Pause';
+};
+document.addEventListener('keydown', e => { if (e.code === 'Space' && e.target.tagName !== 'TEXTAREA' && e.target.tagName !== 'INPUT') { e.preventDefault(); $('#play').click(); } });
+
+scrub.oninput = () => {
+  t = scrub.value / 1000 * total();
+  if (audioEl) audioEl.currentTime = t;
+};
+
+// ---------- export (real-time recording to WebM) ----------
+$('#export').onclick = () => {
+  if (!scenes.length || rec) return;
+  if (!window.MediaRecorder || !canvas.captureStream) { alert('Ye browser export support nahi karta. Chrome ya Edge use karo.'); return; }
+  const tracks = [...canvas.captureStream(30).getVideoTracks()];
+  if (audioEl && audioDest) tracks.push(...audioDest.stream.getAudioTracks());
+  const mime = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m)) || '';
+  rec = new MediaRecorder(new MediaStream(tracks), mime ? { mimeType: mime, videoBitsPerSecond: 6000000 } : {});
+  const chunks = [];
+  rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+  rec.onstop = () => {
+    const url = URL.createObjectURL(new Blob(chunks, { type: 'video/webm' }));
+    Object.assign(document.createElement('a'), { href: url, download: 'shayari-reel.webm' }).click();
+    rec = null; status('Export complete ✔ File download ho gayi.');
+  };
+  t = 0; playing = true; last = performance.now();
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  rec.start(250);
+  if (audioEl) { audioEl.currentTime = 0; audioEl.play(); }
+  $('#play').textContent = '❚❚ Pause';
+  status(`Recording… (${total().toFixed(0)} sec). Tab khula rakho.`);
+};
+
+// ---------- uploads ----------
+$('#imgs').onchange = async e => {
+  const files = [...e.target.files]; e.target.value = '';
+  status('Images process ho rahi hain…');
+  for (const f of files) {
+    const { src, img } = await prepImage(f);
+    scenes.push({ ...DEFAULT, img, src });
+  }
+  if (files.length) { sel = scenes.length - 1; }
+  refreshAll(); touch();
+  status(`${files.length} scene(s) add ho gaye.`);
+};
+
+$('#music').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  if (audioEl) audioEl.pause();
+  audioEl = new Audio(URL.createObjectURL(f));
+  if (!audioCtx) { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); audioDest = audioCtx.createMediaStreamDestination(); }
+  const node = audioCtx.createMediaElementSource(audioEl);
+  node.connect(audioCtx.destination); node.connect(audioDest);
+  status('Music load ho gaya ✔');
+};
+
+// ---------- scene list & editor ----------
+function renderList() {
+  $('#list').innerHTML = scenes.map((s, i) => `
+    <div class="scene ${i === sel ? 'sel' : ''}" data-i="${i}">
+      ${s.src ? `<img src="${s.src}" alt="">` : ''}
+      <div class="meta"><b>${i + 1}. ${esc(s.text.split('\n')[0] || '(no text)')}</b>${s.dur}s · ${s.particles}</div>
+      <button class="mini" data-a="up">↑</button>
+      <button class="mini" data-a="dn">↓</button>
+      <button class="mini" data-a="del">✕</button>
+    </div>`).join('') || '<p class="hint">Abhi koi scene nahi hai.</p>';
+}
+
+function loadEditor() {
+  if (sel < 0 || !scenes[sel]) { $('#ed').style.display = 'none'; return; }
+  const s = scenes[sel];
+  document.querySelectorAll('[data-k]').forEach(el => el.value = s[el.dataset.k]);
+  $('#ed').style.display = 'block';
+}
+
+function refreshAll() { renderList(); loadEditor(); frame(t); }
+
+$('#list').onclick = e => {
+  const card = e.target.closest('.scene'); if (!card) return;
+  const i = +card.dataset.i, a = e.target.dataset.a;
+  if (a === 'up' || a === 'dn') {
+    const j = a === 'up' ? i - 1 : i + 1;
+    if (j < 0 || j >= scenes.length) return;
+    [scenes[i], scenes[j]] = [scenes[j], scenes[i]];
+    sel = sel === i ? j : sel === j ? i : sel;
+  } else if (a === 'del') {
+    scenes.splice(i, 1);
+    sel = scenes.length ? Math.min(i, scenes.length - 1) : -1;
+  } else sel = i;
+  refreshAll(); touch();
+};
+
+document.querySelectorAll('[data-k]').forEach(el => el.addEventListener('input', () => {
+  if (sel < 0) return;
+  const k = el.dataset.k, v = NUMS.includes(k) ? parseFloat(el.value) : el.value;
+  scenes[sel][k] = v;
+  if (k === 'font') document.fonts.load(`48px "${v}"`).then(() => frame(t));
+  if (['text', 'dur', 'particles'].includes(k)) renderList();
+  touch(); frame(t);
+}));
+
+document.querySelector('[data-act="del"]').onclick = () => {
+  if (sel < 0) return;
+  scenes.splice(sel, 1); sel = scenes.length ? Math.min(sel, scenes.length - 1) : -1;
+  refreshAll(); touch();
+};
+
+document.querySelectorAll('[data-tpl]').forEach(b => b.onclick = () => {
+  const T = TEMPLATES[b.dataset.tpl];
+  scenes.forEach(s => Object.assign(s, { font: T.font, color: T.color, reveal: T.reveal, particles: T.particles, grade: T.grade, vignette: T.vignette }));
+  document.fonts.load(`48px "${T.font}"`).then(() => frame(t));
+  refreshAll(); touch(); status(`${T.name} template apply ho gaya.`);
+});
+
+$('#fmt').onchange = e => { setFmt(e.target.value); frame(t); touch(); };
+
+// ---------- save / load ----------
+function save(quiet) {
+  try {
+    localStorage.setItem('shayari-studio-v1', JSON.stringify({
+      fmt: $('#fmt').value,
+      scenes: scenes.map(({ img, _pt, ...rest }) => rest)
+    }));
+    if (!quiet) status('Project save ho gaya ✔');
+  } catch (e) { status('Save fail: browser storage bhar gaya. Images kam karo.'); }
+}
+function touch() { clearTimeout(saveTimer); saveTimer = setTimeout(() => save(true), 800); }
+
+function load() {
+  try {
+    const d = JSON.parse(localStorage.getItem('shayari-studio-v1') || 'null');
+    if (!d) return;
+    $('#fmt').value = d.fmt || 'v'; setFmt($('#fmt').value);
+    scenes = d.scenes.map(s => { const img = new Image(); img.src = s.src; return { ...s, img }; });
+    sel = scenes.length ? 0 : -1;
+    status('Pichhla project load ho gaya.');
+  } catch (e) { /* ignore corrupt data */ }
+}
+
+$('#save').onclick = () => save(false);
+$('#clear').onclick = () => {
+  if (!confirm('Saare scenes delete karne hain?')) return;
+  scenes = []; sel = -1; localStorage.removeItem('shayari-studio-v1');
+  refreshAll(); status('Sab clear ho gaya.');
+};
+
+// ---------- init ----------
+setFmt('v');
+load();
+Promise.all(FONTS.map(f => document.fonts.load(`48px "${f}"`))).catch(() => {}).then(() => frame(t));
+refreshAll();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
